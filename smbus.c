@@ -9,38 +9,35 @@
 
 #define READ_SDA(_smbus) (_smbus)->io_get_state(SMBUS_GET_SDA)
 
-#define SCL_H(_smbus)                                                          \
+#define SCL_HIGH(_smbus)                                                       \
   do {                                                                         \
     (_smbus)->io_set_state(SMBUS_SET_SCL_HIGH);                                \
     /*use for smbus, wait until the slave to release iic bus*/                 \
-    /*uint32_t _timeout = 1000;*/                                                  \
-    /*while (_timeout && ((_smbus)->io_get_state(SMBUS_GET_SCL) != 1))*/           \
-    /*  _timeout--;*/                                                              \
+    /*uint32_t _timeout = 1000;*/                                              \
+    /*while (_timeout && ((_smbus)->io_get_state(SMBUS_GET_SCL) != 1))*/       \
+    /*  _timeout--;*/                                                          \
   } while (0)
 
-#define SCL_L(_smbus) (_smbus)->io_set_state(SMBUS_SET_SCL_LOW)
+#define SCL_LOW(_smbus) (_smbus)->io_set_state(SMBUS_SET_SCL_LOW)
 
-#define SDA_H(_smbus) (_smbus)->io_set_state(SMBUS_SET_SDA_HIGH)
+#define SDA_HIGH(_smbus) (_smbus)->io_set_state(SMBUS_SET_SDA_HIGH)
 
-#define SDA_L(_smbus) (_smbus)->io_set_state(SMBUS_SET_SDA_LOW)
+#define SDA_LOW(_smbus) (_smbus)->io_set_state(SMBUS_SET_SDA_LOW)
 
 #define delay_us(_smbus, _us) (_smbus)->delay_us(_us)
 
-void smbus_init(const sw_smbus *smbus) {
-  smbus->init();
-}
-
+void smbus_init(const sw_smbus *smbus) { smbus->init(); }
 
 // 产生IIC起始信号
 static void smbus_start(const sw_smbus *smbus) {
   delay_us(smbus, 50);
   smbus->sda_out();
-  SCL_H(smbus);
-  SDA_H(smbus);
+  SCL_HIGH(smbus);
+  SDA_HIGH(smbus);
   delay_us(smbus, 10);
-  SDA_L(smbus);
+  SDA_LOW(smbus);
   delay_us(smbus, 10);
-  SCL_L(smbus);
+  SCL_LOW(smbus);
   delay_us(smbus, 5);
 }
 
@@ -48,34 +45,34 @@ static void smbus_start(const sw_smbus *smbus) {
 static void smbus_stop(const sw_smbus *smbus) {
   delay_us(smbus, 50);
   smbus->sda_out();
-  SCL_H(smbus);
-  SDA_L(smbus);
+  SCL_HIGH(smbus);
+  SDA_LOW(smbus);
   delay_us(smbus, 10);
-  SDA_H(smbus);
+  SDA_HIGH(smbus);
   delay_us(smbus, 10);
 }
 
 // 产生ACK应答
 static void smbus_ack(const sw_smbus *smbus) {
   smbus->sda_out();
-  SCL_L(smbus);
-  SDA_L(smbus);
+  SCL_LOW(smbus);
+  SDA_LOW(smbus);
   delay_us(smbus, 10);
-  SCL_H(smbus);
+  SCL_HIGH(smbus);
   delay_us(smbus, 10);
-  SCL_L(smbus);
+  SCL_LOW(smbus);
   delay_us(smbus, 5);
 }
 
 // 不产生ACK应答
 static void smbus_nack(const sw_smbus *smbus) {
   smbus->sda_out();
-  SCL_L(smbus);
-  SDA_H(smbus);
+  SCL_LOW(smbus);
+  SDA_HIGH(smbus);
   delay_us(smbus, 10);
-  SCL_H(smbus);
+  SCL_HIGH(smbus);
   delay_us(smbus, 10);
-  SCL_L(smbus);
+  SCL_LOW(smbus);
   delay_us(smbus, 5);
 }
 
@@ -83,8 +80,8 @@ static void smbus_nack(const sw_smbus *smbus) {
 static uint8_t smbus_wait_ack(const sw_smbus *smbus) {
   uint16_t timeout = 1000;
   smbus->sda_out();
-  SCL_L(smbus);
-  SDA_H(smbus);
+  SCL_LOW(smbus);
+  SDA_HIGH(smbus);
   smbus->sda_in();
   delay_us(smbus, 50);
   while (READ_SDA(smbus)) {
@@ -95,9 +92,9 @@ static uint8_t smbus_wait_ack(const sw_smbus *smbus) {
     }
     delay_us(smbus, 1);
   }
-  SCL_H(smbus); // 在从机应答期间，给予一个SCL高电平信号
+  SCL_HIGH(smbus); // 在从机应答期间，给予一个SCL高电平信号
   delay_us(smbus, 10);
-  SCL_L(smbus);
+  SCL_LOW(smbus);
   delay_us(smbus, 10);
   return 0;
 }
@@ -106,14 +103,14 @@ static void smbus_write_one(const sw_smbus *smbus, uint8_t dat) {
   smbus->sda_out();
   for (uint8_t i = 0; i < 8; i++) {
     if ((dat & 0x80) >> 7)
-      SDA_H(smbus);
+      SDA_HIGH(smbus);
     else
-      SDA_L(smbus);
+      SDA_LOW(smbus);
     dat <<= 1;
     delay_us(smbus, 10);
-    SCL_H(smbus); // 置时钟线为高，通知被控器开始接收数据位
+    SCL_HIGH(smbus); // 置时钟线为高，通知被控器开始接收数据位
     delay_us(smbus, 10);
-    SCL_L(smbus);
+    SCL_LOW(smbus);
     delay_us(smbus, 10);
   }
   delay_us(smbus, 5);
@@ -122,16 +119,16 @@ static void smbus_write_one(const sw_smbus *smbus, uint8_t dat) {
 static uint8_t smbus_read_one(const sw_smbus *smbus) {
   uint8_t receive = 0;
   smbus->sda_in();
-  SCL_L(smbus);
+  SCL_LOW(smbus);
   delay_us(smbus, 300); // 读取前要加足够长的延时，不然容易出错！
   for (uint8_t i = 0; i < 8; i++) {
     delay_us(smbus, 20);
-    SCL_H(smbus);
+    SCL_HIGH(smbus);
     receive <<= 1;
     if (READ_SDA(smbus))
       receive++;
     delay_us(smbus, 10);
-    SCL_L(smbus);
+    SCL_LOW(smbus);
   }
   delay_us(smbus, 5);
   return receive;
